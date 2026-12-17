@@ -25,6 +25,7 @@ from .const import (
     TEMP_UNIT_PROPERTIES,
 )
 from .coordinator import ExtraTuyaSensorsDataUpdateCoordinator
+from .weather_station import WeatherStationSensor, station_fields
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -321,6 +322,7 @@ async def async_setup_entry(
     # This lets the coordinator listener below be called on every update without
     # creating duplicate entities.
     created_entities: set = set()
+    station_entities: set[tuple[str, str, int | None]] = set()
 
     @callback
     def _create_new_entities() -> None:
@@ -340,6 +342,14 @@ async def async_setup_entry(
             device_data = coordinator.data.get(device_id, {})
 
             _LOGGER.debug("Processing device %s (%s): %s", device_id, device_name, device_data)
+
+            for code, channel in station_fields(device_data):
+                station_key = (device_id, code, channel)
+                if station_key not in station_entities:
+                    entities.append(
+                        WeatherStationSensor(coordinator, device_id, device_name, code, channel)
+                    )
+                    station_entities.add(station_key)
 
             for property_code, value in device_data.items():
                 property_code_lower = property_code.lower()
